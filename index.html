@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ContentCraft AI — AI Content Writer</title>
+<meta name="description" content="Generate blog posts, captions, product descriptions, ads, and emails with AI." />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --primary: #6C63FF;
+  --secondary: #8B5CF6;
+  --neon: #22C55E;
+  --bg: #0F172A;
+  --card-glass: rgba(30, 41, 59, 0.55);
+  --text: #F8FAFC;
+  --text-dim: #94A3B8;
+  --cyan: #22D3EE;
+  --border-glow: rgba(139, 92, 246, 0.35);
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --font-display: 'Sora', 'Segoe UI', sans-serif;
+  --font-body: 'Inter', 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+  font-family: var(--font-body); overflow-x: hidden; line-height: 1.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
+
+/* Background */
+.bg-layer { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.mesh {
+  position: absolute; inset: -20%;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(108, 99, 255, 0.35), transparent 40%),
+    radial-gradient(circle at 80% 30%, rgba(34, 197, 94, 0.18), transparent 45%),
+    radial-gradient(circle at 50% 80%, rgba(139, 92, 246, 0.30), transparent 45%);
+  animation: meshDrift 18s ease-in-out infinite alternate; filter: blur(10px);
+}
+@keyframes meshDrift { 0% { transform: translate(0,0) scale(1); } 100% { transform: translate(-3%,4%) scale(1.08); } }
+.blob { position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.45; animation: floatBlob 12s ease-in-out infinite; }
+.blob-1 { width: 420px; height: 420px; background: var(--primary); top: -10%; left: -10%; animation-duration: 14s; }
+.blob-2 { width: 380px; height: 380px; background: var(--neon); bottom: -15%; right: -5%; animation-duration: 16s; animation-delay: -4s; }
+.blob-3 { width: 300px; height: 300px; background: var(--secondary); top: 40%; right: 20%; animation-duration: 20s; animation-delay: -8s; }
+@keyframes floatBlob { 0%, 100% { transform: translate(0,0); } 50% { transform: translate(30px,-40px); } }
+.particles { position: absolute; inset: 0; }
+.particle {
+  position: absolute; width: 4px; height: 4px; border-radius: 50%; background: var(--neon);
+  box-shadow: 0 0 8px 2px rgba(34,197,94,0.8); animation: rise linear infinite;
+}
+@keyframes rise { 0% { transform: translateY(0) translateX(0); opacity: 0; } 10% { opacity: 0.9; } 90% { opacity: 0.6; } 100% { transform: translateY(-100vh) translateX(20px); opacity: 0; } }
+
+/* Layout */
+.app { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 48px 20px 80px; }
+.app-header { text-align: center; margin-bottom: 40px; animation: fadeInDown 0.7s ease both; }
+.brand { display: flex; align-items: center; justify-content: center; gap: 10px; font-family: var(--font-display); font-size: 2rem; font-weight: 700; }
+.brand-mark { color: var(--neon); filter: drop-shadow(0 0 10px rgba(34,197,94,0.7)); }
+.accent { color: var(--cyan); }
+.tagline { color: var(--text-dim); margin-top: 10px; font-size: 1rem; }
+
+.card {
+  background: var(--card-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-glow); border-radius: var(--radius-lg); padding: 28px; margin-bottom: 24px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.04); animation: cardIn 0.6s ease both;
+}
+@keyframes cardIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeInDown { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: translateY(0); } }
+
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.card-head h2 { font-family: var(--font-display); font-size: 1.15rem; margin: 0; display: flex; align-items: center; gap: 8px; }
+.emoji { font-size: 1.1em; }
+
+/* Key card */
+.key-row { display: flex; gap: 10px; flex-wrap: wrap; }
+#apiKeyInput {
+  flex: 1; min-width: 200px; background: rgba(15,23,42,0.6); border: 1.5px solid rgba(139,92,246,0.3);
+  border-radius: var(--radius-md); color: var(--text); font-size: 0.9rem; padding: 10px 14px; outline: none;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+#apiKeyInput::placeholder { color: var(--text-dim); }
+#apiKeyInput:focus { border-color: var(--neon); box-shadow: 0 0 0 3px rgba(34,197,94,0.15); }
+.key-note { margin: 12px 0 0; font-size: 0.78rem; color: var(--text-dim); }
+.key-note a { color: var(--cyan); }
+
+/* Form fields */
+.field { margin-bottom: 18px; }
+.field label { display: block; font-size: 0.85rem; color: var(--text-dim); margin-bottom: 8px; font-weight: 600; }
+.field textarea, .field input[type="text"] {
+  width: 100%; background: rgba(15,23,42,0.6); border: 1.5px solid rgba(139,92,246,0.3);
+  border-radius: var(--radius-md); color: var(--text); font-family: var(--font-body); font-size: 0.95rem;
+  padding: 14px; outline: none; transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.field textarea { min-height: 100px; resize: vertical; }
+.field textarea::placeholder, .field input::placeholder { color: var(--text-dim); }
+.field textarea:focus, .field input:focus { border-color: var(--neon); box-shadow: 0 0 0 3px rgba(34,197,94,0.15); }
+
+.chip-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.chip {
+  background: rgba(148,163,184,0.08); border: 1px solid rgba(148,163,184,0.25); color: var(--text-dim);
+  border-radius: 999px; padding: 9px 16px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.chip:hover { color: var(--text); border-color: var(--text-dim); }
+.chip.active { background: linear-gradient(135deg, var(--primary), var(--neon)); color: #fff; border-color: transparent; box-shadow: 0 4px 14px rgba(108,99,255,0.35); }
+
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+
+/* Buttons */
+.actions { display: flex; gap: 14px; margin-top: 6px; flex-wrap: wrap; }
+.btn {
+  position: relative; overflow: hidden; border: none; cursor: pointer; font-weight: 600; font-size: 0.95rem;
+  padding: 14px 26px; border-radius: 999px; transition: transform 0.2s ease, box-shadow 0.25s ease, opacity 0.2s ease;
+  display: inline-flex; align-items: center; gap: 10px;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: linear-gradient(135deg, var(--primary), var(--neon)); color: #fff; box-shadow: 0 6px 20px rgba(108,99,255,0.35); }
+.btn-primary:hover { box-shadow: 0 8px 28px rgba(34,197,94,0.45); transform: translateY(-2px); }
+.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+.btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid rgba(148,163,184,0.3); }
+.btn-ghost:hover { color: var(--text); border-color: var(--text-dim); }
+.btn::after {
+  content: ""; position: absolute; width: 10px; height: 10px; background: rgba(255,255,255,0.5);
+  border-radius: 50%; opacity: 0; top: 50%; left: 50%; translate: -50% -50%;
+}
+.btn.rippling::after { animation: ripple 0.6s ease-out; }
+@keyframes ripple { from { opacity: 0.6; transform: scale(0); } to { opacity: 0; transform: scale(25); } }
+
+.icon-btn {
+  background: rgba(148,163,184,0.1); border: 1px solid rgba(148,163,184,0.2); color: var(--text);
+  border-radius: 8px; padding: 6px 10px; font-size: 0.8rem; cursor: pointer; transition: background 0.2s ease, transform 0.2s ease;
+}
+.icon-btn:hover { background: rgba(108,99,255,0.25); transform: translateY(-1px); }
+.card-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Loading */
+.loading-text { margin-top: 14px; color: var(--cyan); font-size: 0.9rem; display: flex; align-items: center; gap: 8px; }
+.loading-text::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+.spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Error */
+.error-card { display: flex; gap: 14px; align-items: flex-start; border-color: rgba(239,68,68,0.5); background: rgba(127,29,29,0.25); }
+.error-card h3 { margin: 0 0 4px; color: #FCA5A5; font-family: var(--font-display); font-size: 1rem; }
+.error-card p { margin: 0; color: var(--text-dim); font-size: 0.9rem; }
+
+/* Output */
+.card-body { font-size: 0.98rem; color: var(--text); }
+.card-body p { margin: 0 0 14px; }
+.card-body p:last-child { margin-bottom: 0; }
+.card-body ul { padding-left: 20px; }
+.card-body li { margin-bottom: 6px; }
+.card-body .script-label { color: var(--cyan); font-weight: 700; }
+.card-stats { display: flex; gap: 16px; margin-top: 14px; font-size: 0.8rem; color: var(--text-dim); border-top: 1px solid rgba(148,163,184,0.15); padding-top: 12px; }
+
+.app-footer { text-align: center; margin-top: 40px; color: var(--text-dim); font-size: 0.8rem; }
+
+.toast {
+  position: fixed; bottom: 24px; left: 50%; translate: -50% 0; background: #1E293B; border: 1px solid var(--neon);
+  color: var(--text); padding: 10px 20px; border-radius: 999px; font-size: 0.85rem; box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+  z-index: 10; animation: toastIn 0.3s ease both;
+}
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (max-width: 640px) {
+  .app { padding: 32px 14px 60px; }
+  .brand { font-size: 1.5rem; }
+  .card { padding: 20px; }
+  .actions { flex-direction: column; }
+  .btn { width: 100%; justify-content: center; }
+}
+:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="bg-layer" aria-hidden="true">
+  <div class="mesh"></div>
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+  <div class="particles" id="particles"></div>
+</div>
+
+<div class="app">
+
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◆</span>
+      <span class="brand-name">ContentCraft<span class="accent">AI</span></span>
+    </div>
+    <p class="tagline">Tell it what you need. Get publish-ready content in seconds.</p>
+  </header>
+
+  <main>
+
+    <section class="card key-card">
+      <div class="card-head"><h2><span class="emoji">🔑</span> AI Provider & API Key</h2></div>
+
+      <div class="field" style="margin-bottom: 14px;">
+        <label>Provider</label>
+        <div class="chip-row" id="providerGroup" role="radiogroup" aria-label="AI provider">
+          <button type="button" class="chip active" data-value="groq">Groq</button>
+          <button type="button" class="chip" data-value="openai">OpenAI</button>
+          <button type="button" class="chip" data-value="anthropic">Anthropic</button>
+          <button type="button" class="chip" data-value="nvidia">NVIDIA</button>
+        </div>
+      </div>
+
+      <div class="key-row">
+        <input type="password" id="apiKeyInput" placeholder="Paste your API key" autocomplete="off" spellcheck="false" />
+        <button id="toggleKeyVisibility" class="icon-btn" type="button" title="Show/hide key">👁</button>
+        <button id="saveKeyBtn" class="btn btn-ghost" type="button">Save</button>
+      </div>
+      <p class="key-note" id="keyNote">
+        Stored only in this browser's local storage. Sent directly from your browser to the selected provider's API — never touches any server of ours.
+        Get a free Groq key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">console.groq.com/keys</a>.
+      </p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2><span class="emoji">✍️</span> What do you want to write?</h2></div>
+
+      <div class="field">
+        <label for="topicInput">Topic / brief</label>
+        <textarea id="topicInput" placeholder="e.g. Announce our new eco-friendly water bottle launching next month, aimed at fitness-conscious millennials." maxlength="2000"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="keywordsInput">Keywords to include (optional, comma-separated)</label>
+        <input type="text" id="keywordsInput" placeholder="e.g. sustainable, BPA-free, insulated" />
+      </div>
+
+      <div class="two-col">
+        <div class="field">
+          <label>Content type</label>
+          <div class="chip-row" id="contentTypeGroup" role="radiogroup" aria-label="Content type">
+            <button type="button" class="chip active" data-value="Blog post section">📰 Blog Post</button>
+            <button type="button" class="chip" data-value="Social media caption">📱 Social Caption</button>
+            <button type="button" class="chip" data-value="Product description">🛍 Product Desc.</button>
+            <button type="button" class="chip" data-value="Marketing email">📧 Email</button>
+            <button type="button" class="chip" data-value="Ad copy">📢 Ad Copy</button>
+            <button type="button" class="chip" data-value="LinkedIn post">💼 LinkedIn Post</button>
+            <button type="button" class="chip" data-value="YouTube video script">🎬 YouTube Script</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Tone</label>
+          <div class="chip-row" id="toneGroup" role="radiogroup" aria-label="Tone">
+            <button type="button" class="chip active" data-value="Professional">Professional</button>
+            <button type="button" class="chip" data-value="Casual">Casual</button>
+            <button type="button" class="chip" data-value="Persuasive">Persuasive</button>
+            <button type="button" class="chip" data-value="Friendly">Friendly</button>
+            <button type="button" class="chip" data-value="Witty">Witty</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Length</label>
+        <div class="chip-row" id="lengthGroup" role="radiogroup" aria-label="Length">
+          <button type="button" class="chip" data-value="short (about 50-80 words)">Short</button>
+          <button type="button" class="chip active" data-value="medium (about 120-180 words)">Medium</button>
+          <button type="button" class="chip" data-value="long (about 300-400 words)">Long</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="generateBtn" class="btn btn-primary">
+          <span class="btn-label">✨ Generate Content</span>
+          <span class="spinner" hidden></span>
+        </button>
+        <button id="clearBtn" class="btn btn-ghost">🗑 Clear All</button>
+      </div>
+
+      <p id="loadingText" class="loading-text" hidden>AI is writing your content...</p>
+    </section>
+
+    <section id="errorCard" class="card error-card" hidden role="alert">
+      <span class="emoji">⚠️</span>
+      <div>
+        <h3 id="errorTitle">Something went wrong</h3>
+        <p id="errorMessage">Please try again.</p>
+      </div>
+    </section>
+
+    <section id="resultsSection" class="results" hidden>
+      <article class="card result-card" id="outputCard">
+        <div class="card-head">
+          <h2><span class="emoji">📝</span> Generated Content</h2>
+          <div class="card-tools">
+            <button class="icon-btn" data-copy="outputContent" title="Copy content">📋 Copy</button>
+            <button class="icon-btn" data-download-txt="outputContent" title="Download as TXT">⬇ TXT</button>
+            <button class="icon-btn" data-download-pdf="outputContent" title="Download as PDF">⬇ PDF</button>
+            <button class="icon-btn" id="regenerateBtn" title="Generate a fresh variant">🔁 Regenerate</button>
+          </div>
+        </div>
+        <div class="card-body" id="outputContent"></div>
+        <div class="card-stats">
+          <span id="outputWordCount">0 words</span>
+          <span id="outputReadTime">0 min read</span>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    <p>Powered by Groq API · Built with vanilla HTML, CSS &amp; JS</p>
+  </footer>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+const PROVIDERS = {
+  groq: {
+    label: "Groq",
+    endpoint: "https://api.groq.com/openai/v1/chat/completions",
+    model: "llama-3.3-70b-versatile",
+    keyPlaceholder: "Paste your Groq API key (gsk_...)",
+    keyHelp: 'Get a free Groq key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">console.groq.com/keys</a>.',
+    buildHeaders: (key) => ({ "Content-Type": "application/json", "Authorization": `Bearer ${key}` }),
+    buildBody: (model, prompt) => ({ model, messages: [{ role: "user", content: prompt }], temperature: 0.8 }),
+    extractText: (data) => data?.choices?.[0]?.message?.content,
+  },
+  openai: {
+    label: "OpenAI",
+    endpoint: "https://api.openai.com/v1/chat/completions",
+    model: "gpt-4o-mini",
+    keyPlaceholder: "Paste your OpenAI API key (sk-...)",
+    keyHelp: 'Get a key at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">platform.openai.com/api-keys</a>.',
+    buildHeaders: (key) => ({ "Content-Type": "application/json", "Authorization": `Bearer ${key}` }),
+    buildBody: (model, prompt) => ({ model, messages: [{ role: "user", content: prompt }], temperature: 0.8 }),
+    extractText: (data) => data?.choices?.[0]?.message?.content,
+  },
+  anthropic: {
+    label: "Anthropic",
+    endpoint: "https://api.anthropic.com/v1/messages",
+    model: "claude-sonnet-4-6",
+    keyPlaceholder: "Paste your Anthropic API key (sk-ant-...)",
+    keyHelp: 'Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">console.anthropic.com</a>. Note: some browsers/networks may block direct calls to Anthropic\'s API due to CORS — if generation fails immediately, try Groq or OpenAI instead.',
+    buildHeaders: (key) => ({
+      "Content-Type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+    }),
+    buildBody: (model, prompt) => ({ model, max_tokens: 1024, messages: [{ role: "user", content: prompt }] }),
+    extractText: (data) => data?.content?.find((b) => b.type === "text")?.text,
+  },
+  nvidia: {
+    label: "NVIDIA",
+    endpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
+    model: "meta/llama-3.3-70b-instruct",
+    keyPlaceholder: "Paste your NVIDIA API key (nvapi-...)",
+    keyHelp: 'Get a key at <a href="https://build.nvidia.com" target="_blank" rel="noopener noreferrer">build.nvidia.com</a> (free tier available).',
+    buildHeaders: (key) => ({ "Content-Type": "application/json", "Authorization": `Bearer ${key}` }),
+    buildBody: (model, prompt) => ({ model, messages: [{ role: "user", content: prompt }], temperature: 0.8 }),
+    extractText: (data) => data?.choices?.[0]?.message?.content,
+  },
+};
+
+let currentProvider = "groq";
+function getKeyStorageName(provider) { return `contentcraft_${provider}_api_key`; }
+function getStoredApiKey(provider) { return localStorage.getItem(getKeyStorageName(provider)) || ""; }
+function setStoredApiKey(provider, key) { localStorage.setItem(getKeyStorageName(provider), key); }
+
+const apiKeyInput = document.getElementById("apiKeyInput");
+const saveKeyBtn = document.getElementById("saveKeyBtn");
+const toggleKeyVisibility = document.getElementById("toggleKeyVisibility");
+const keyNote = document.getElementById("keyNote");
+
+const topicInput = document.getElementById("topicInput");
+const keywordsInput = document.getElementById("keywordsInput");
+const generateBtn = document.getElementById("generateBtn");
+const clearBtn = document.getElementById("clearBtn");
+const regenerateBtn = document.getElementById("regenerateBtn");
+const loadingText = document.getElementById("loadingText");
+const btnSpinner = generateBtn.querySelector(".spinner");
+const btnLabel = generateBtn.querySelector(".btn-label");
+
+const errorCard = document.getElementById("errorCard");
+const errorTitle = document.getElementById("errorTitle");
+const errorMessage = document.getElementById("errorMessage");
+
+const resultsSection = document.getElementById("resultsSection");
+const outputContent = document.getElementById("outputContent");
+const outputWordCount = document.getElementById("outputWordCount");
+const outputReadTime = document.getElementById("outputReadTime");
+const toast = document.getElementById("toast");
+
+/* ---- Chip groups (content type / tone / length) ---- */
+function setupChipGroup(groupId) {
+  const group = document.getElementById(groupId);
+  const chips = [...group.querySelectorAll(".chip")];
+  chips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      chips.forEach((c) => { c.classList.remove("active"); c.setAttribute("aria-checked", "false"); });
+      chip.classList.add("active");
+      chip.setAttribute("aria-checked", "true");
+    });
+  });
+  return () => group.querySelector(".chip.active")?.dataset.value;
+}
+const getContentType = setupChipGroup("contentTypeGroup");
+const getTone = setupChipGroup("toneGroup");
+const getLength = setupChipGroup("lengthGroup");
+
+/* ---- Provider switching ---- */
+function refreshKeyFieldForProvider() {
+  const cfg = PROVIDERS[currentProvider];
+  apiKeyInput.placeholder = cfg.keyPlaceholder;
+  keyNote.innerHTML = `Stored only in this browser's local storage, per provider. Sent directly from your browser to ${cfg.label}'s API — never touches any server of ours. ${cfg.keyHelp}`;
+  apiKeyInput.value = getStoredApiKey(currentProvider);
+}
+const providerChips = [...document.getElementById("providerGroup").querySelectorAll(".chip")];
+providerChips.forEach((chip) => {
+  chip.addEventListener("click", () => {
+    providerChips.forEach((c) => c.classList.remove("active"));
+    chip.classList.add("active");
+    currentProvider = chip.dataset.value;
+    refreshKeyFieldForProvider();
+  });
+});
+
+/* ---- API key handlers ---- */
+saveKeyBtn.addEventListener("click", () => {
+  const key = apiKeyInput.value.trim();
+  if (!key) { showToast("Enter a key first"); return; }
+  setStoredApiKey(currentProvider, key);
+  showToast(`${PROVIDERS[currentProvider].label} API key saved in this browser ✅`);
+});
+toggleKeyVisibility.addEventListener("click", () => {
+  apiKeyInput.type = apiKeyInput.type === "password" ? "text" : "password";
+});
+
+/* ---- Clear ---- */
+clearBtn.addEventListener("click", () => {
+  topicInput.value = "";
+  keywordsInput.value = "";
+  hideError();
+  resultsSection.hidden = true;
+  outputContent.innerHTML = "";
+});
+
+/* ---- Error helpers ---- */
+function showError(title, message) {
+  errorTitle.textContent = title;
+  errorMessage.textContent = message;
+  errorCard.hidden = false;
+  errorCard.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+function hideError() { errorCard.hidden = true; }
+
+/* ---- Loading state ---- */
+function setLoading(isLoading) {
+  generateBtn.disabled = isLoading;
+  btnSpinner.hidden = !isLoading;
+  loadingText.hidden = !isLoading;
+  btnLabel.textContent = isLoading ? "Writing..." : "✨ Generate Content";
+}
+
+/* ---- Ripple ---- */
+document.querySelectorAll(".btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    btn.classList.remove("rippling");
+    void btn.offsetWidth;
+    btn.classList.add("rippling");
+  });
+});
+
+/* ---- Prompt ---- */
+function buildPrompt(topic, keywords, contentType, tone, length) {
+  const keywordLine = keywords ? `Naturally incorporate these keywords: ${keywords}.` : "";
+  const isVideoScript = contentType === "YouTube video script";
+
+  const scriptInstructions = isVideoScript
+    ? `
+Structure it as an actual spoken YouTube script meant to be read aloud on camera, not an essay. Follow this structure:
+
+[HOOK] — 1-2 punchy opening lines (first 5 seconds) that stop someone from scrolling.
+[INTRO] — briefly say what the video covers and why the viewer should keep watching.
+[MAIN CONTENT] — break into clearly labeled sections or numbered points, written as natural spoken sentences (short, conversational, easy to say out loud). Add brief bracketed notes in [square brackets] for suggested visuals, b-roll, or on-screen text where it helps, but keep these light and occasional.
+[CALL TO ACTION] — ask viewers to like/subscribe/comment, tied naturally to the topic.
+[OUTRO] — a short closing line that wraps up the video.
+
+Use the requested length as a guide for total spoken duration (rough spoken pace is about 130-150 words per minute), not as a word-count-only target — a real presenter needs to be able to read this out loud naturally.`
+    : "";
+
+  return `You are an expert content writer and copywriter.
+
+Write a ${contentType} in a ${tone.toLowerCase()} tone, with a length of ${length}.
+${keywordLine}
+${scriptInstructions}
+
+Write ONLY the final content itself — no titles like "Here's your content", no meta-commentary, no explanation of what you wrote. Just the piece of content, ready to publish or send.
+
+Brief:
+"""
+${topic}
+"""`;
+}
+
+/* ---- Rendering ---- */
+function escapeHTML(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+function renderContentHTML(text) {
+  const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const highlightLabels = (escaped) =>
+    escaped.replace(/\[([A-Z][A-Z\s]{2,20})\]/g, '<span class="script-label">[$1]</span>');
+
+  if (paragraphs.length <= 1) {
+    return `<p>${highlightLabels(escapeHTML(text)).replace(/\n/g, "<br>")}</p>`;
+  }
+  return paragraphs.map((p) => `<p>${highlightLabels(escapeHTML(p)).replace(/\n/g, "<br>")}</p>`).join("");
+}
+function computeStats(text) {
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const minutes = Math.max(1, Math.round(words / 200));
+  return { words, minutes };
+}
+
+/* ---- Main generate call ---- */
+async function generateContent() {
+  hideError();
+  const topic = topicInput.value.trim();
+  const keywords = keywordsInput.value.trim();
+  const contentType = getContentType();
+  const tone = getTone();
+  const length = getLength();
+
+  if (!topic) {
+    showError("No brief found", "Describe what you want to write about before generating.");
+    topicInput.focus();
+    return;
+  }
+
+  const apiKey = getStoredApiKey(currentProvider);
+  if (!apiKey) {
+    showError("Missing API key", `Paste your ${PROVIDERS[currentProvider].label} API key into the field above and click Save, then try again.`);
+    apiKeyInput.focus();
+    return;
+  }
+
+  setLoading(true);
+  resultsSection.hidden = true;
+
+  const providerConfig = PROVIDERS[currentProvider];
+  const prompt = buildPrompt(topic, keywords, contentType, tone, length);
+
+  try {
+    const response = await fetch(providerConfig.endpoint, {
+      method: "POST",
+      headers: providerConfig.buildHeaders(apiKey),
+      body: JSON.stringify(providerConfig.buildBody(providerConfig.model, prompt)),
+    });
+
+    if (response.status === 401 || response.status === 403) throw new Error("INVALID_KEY");
+    if (!response.ok) throw new Error(`API_ERROR_${response.status}`);
+
+    const data = await response.json();
+    const raw = providerConfig.extractText(data);
+    if (!raw) throw new Error("EMPTY_RESPONSE");
+
+    outputContent.innerHTML = renderContentHTML(raw.trim());
+    const stats = computeStats(raw);
+    outputWordCount.textContent = `${stats.words} words`;
+    outputReadTime.textContent = `${stats.minutes} min read`;
+
+    resultsSection.hidden = false;
+    resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    handleApiError(err);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function handleApiError(err) {
+  const msg = err?.message || "";
+  if (msg === "INVALID_KEY") {
+    showError("Invalid API key", `Your ${PROVIDERS[currentProvider].label} API key was rejected. Double-check it in the field above and save it again.`);
+  } else if (msg.startsWith("API_ERROR_429")) {
+    showError("Rate limit reached", "You're sending requests too quickly, or you're out of quota. Wait a moment and try again.");
+  } else if (msg.startsWith("API_ERROR")) {
+    showError("Groq API error", "The API returned an error. Please try again in a moment.");
+  } else if (msg === "EMPTY_RESPONSE") {
+    showError("Empty response", "The AI didn't return any content. Try rephrasing your brief and try again.");
+  } else if (!navigator.onLine) {
+    showError("You're offline", "Check your internet connection and try again.");
+  } else {
+    showError("Network error", "Couldn't reach the Groq API. Check your connection and try again.");
+  }
+}
+
+generateBtn.addEventListener("click", generateContent);
+regenerateBtn.addEventListener("click", generateContent);
+
+/* ---- Copy / download ---- */
+document.querySelectorAll("[data-copy]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const el = document.getElementById(btn.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(el.innerText);
+      showToast("Copied to clipboard ✅");
+    } catch {
+      showToast("Couldn't copy — select text manually");
+    }
+  });
+});
+document.querySelectorAll("[data-download-txt]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const el = document.getElementById(btn.dataset.downloadTxt);
+    const blob = new Blob([el.innerText], { type: "text/plain" });
+    triggerDownload(blob, `content.txt`);
+  });
+});
+document.querySelectorAll("[data-download-pdf]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const el = document.getElementById(btn.dataset.downloadPdf);
+    const { jsPDF } = window.jspdf || {};
+    if (!jsPDF) { showToast("PDF library failed to load"); return; }
+    const doc = new jsPDF();
+    const lines = doc.splitTextToSize(el.innerText, 180);
+    doc.setFontSize(12);
+    doc.text(lines, 15, 20);
+    doc.save(`content.pdf`);
+  });
+});
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ---- Toast ---- */
+let toastTimer;
+function showToast(message) {
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 2200);
+}
+
+/* ---- Particles ---- */
+function spawnParticles() {
+  const container = document.getElementById("particles");
+  const count = window.innerWidth < 640 ? 12 : 24;
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement("div");
+    p.className = "particle";
+    p.style.left = `${Math.random() * 100}%`;
+    p.style.animationDuration = `${8 + Math.random() * 10}s`;
+    p.style.animationDelay = `${Math.random() * 10}s`;
+    container.appendChild(p);
+  }
+}
+
+/* ---- Init ---- */
+document.addEventListener("DOMContentLoaded", () => {
+  spawnParticles();
+  refreshKeyFieldForProvider();
+});
+window.addEventListener("pageshow", () => {
+  refreshKeyFieldForProvider();
+});
+</script>
+</body>
+</html>
